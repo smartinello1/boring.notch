@@ -14,10 +14,23 @@ struct TabModel: Identifiable {
     let view: NotchViews
 }
 
-let tabs = [
-    TabModel(label: "Home", icon: "house.fill", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf)
-]
+import Defaults
+
+var tabs: [TabModel] {
+    var list = [TabModel(label: "Home", icon: "house.fill", view: .home)]
+    if Defaults[.boringShelf] {
+        list.append(TabModel(label: "Shelf", icon: "tray.fill", view: .shelf))
+    }
+    if agentsTabEnabled {
+        list.append(TabModel(label: "Agenti", icon: "sparkles", view: .agents))
+    }
+    return list
+}
+
+/// The Agenti tab is shown when at least one source is enabled.
+var agentsTabEnabled: Bool {
+    Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] || Defaults[.agentsGitHubEnabled]
+}
 
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
