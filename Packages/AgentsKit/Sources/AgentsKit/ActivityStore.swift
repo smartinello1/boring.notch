@@ -1,7 +1,7 @@
 import Foundation
 
 public struct ActivityStore: Equatable, Sendable {
-    public private(set) var activities: [String: Activity] = [:]
+    public internal(set) var activities: [String: Activity] = [:]
 
     public init() {}
 
