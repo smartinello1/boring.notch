@@ -19,7 +19,9 @@ final class AgentsManager: ObservableObject {
     /// Drives time-based views (elapsed times, the 10 s window of completed runs).
     @Published private(set) var now = Date()
 
+    let githubAuth = GitHubAuth()
     private var server: AgentHookServer?
+    private var poller: GitHubPoller?
     private var tickTimer: Timer?
     private var bannerQueue: [Banner] = []
     private var bannerTask: Task<Void, Never>?
@@ -36,6 +38,14 @@ final class AgentsManager: ObservableObject {
         self.server = server
         restartServer()
 
+        let poller = GitHubPoller(
+            auth: githubAuth,
+            onRuns: { [weak self] repo, runs in self?.applyRuns(runs, repo: repo) },
+            onRepoError: { [weak self] repo, message in self?.setRepoError(repo, message: message) })
+        self.poller = poller
+        poller.start(reposProvider: { [weak self] in self?.watchedRepos() ?? [] },
+                     hasActiveRun: { [weak self] in self?.hasActiveRun ?? false })
+
         tickTimer?.invalidate()
         tickTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -45,6 +55,8 @@ final class AgentsManager: ObservableObject {
     func stop() {
         server?.stop()
         server = nil
+        poller?.stop()
+        poller = nil
         tickTimer?.invalidate()
         tickTimer = nil
         bannerTask?.cancel()
@@ -53,6 +65,34 @@ final class AgentsManager: ObservableObject {
     func restartServer() {
         let port = UInt16(clamping: Defaults[.agentsServerPort])
         server?.start(port: port)
+    }
+
+    // MARK: GitHub repos
+
+    /// Repos polled right now: the followed ones plus those auto-followed from Claude sessions.
+    func watchedRepos() -> Set<String> {
+        guard Defaults[.agentsGitHubEnabled] else { return [] }
+        return Set(Defaults[.agentsFollowedRepos]).union(store.autoFollowedRepos(now: Date()))
+    }
+
+    var hasActiveRun: Bool {
+        store.activities.values.contains { $0.source == .githubActions && ($0.state == .queued || $0.state == .running) }
+    }
+
+    func follow(_ repo: String) {
+        let repo = repo.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !repo.isEmpty, !Defaults[.agentsFollowedRepos].contains(repo) else { return }
+        Defaults[.agentsFollowedRepos].append(repo)
+        poller?.pollNow()
+    }
+
+    func unfollow(_ repo: String) {
+        Defaults[.agentsFollowedRepos].removeAll { $0 == repo }
+        store.setRepoError(repo, message: nil)
+    }
+
+    func pollGitHubNow() {
+        poller?.pollNow()
     }
 
     func markAllSeen() {
