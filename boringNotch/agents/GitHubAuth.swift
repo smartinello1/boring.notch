@@ -24,6 +24,7 @@ final class GitHubAuth: ObservableObject {
     private let client = GitHubClient()
     private var tokens: GitHubTokens?
     private var signInTask: Task<Void, Never>?
+    private var refreshTask: Task<Bool, Never>?
     private static let account = "tokens"
 
     var login: String? {
@@ -35,6 +36,8 @@ final class GitHubAuth: ObservableObject {
         if let data = Keychain.load(account: Self.account),
            let saved = try? JSONDecoder().decode(GitHubTokens.self, from: data) {
             tokens = saved
+            let cached = Defaults[.agentsGitHubLogin]
+            if !cached.isEmpty { state = .signedIn(login: cached) }
             Task { await self.refreshLogin() }
         }
     }
@@ -46,19 +49,42 @@ final class GitHubAuth: ObservableObject {
             return
         }
         signInTask?.cancel()
-        signInTask = Task { await self.runDeviceFlow(clientID: clientID) }
+        signInTask = Task {
+            await self.runDeviceFlow(clientID: clientID)
+            self.signInTask = nil
+        }
     }
 
     func cancelSignIn() {
         signInTask?.cancel()
         signInTask = nil
-        state = tokens == nil ? .signedOut : state
+        if let login = Self.cachedLogin, tokens != nil {
+            state = .signedIn(login: login)
+        } else {
+            state = .signedOut
+        }
+    }
+
+    private static var cachedLogin: String? {
+        let login = Defaults[.agentsGitHubLogin]
+        return login.isEmpty ? nil : login
+    }
+
+    var hasTokens: Bool { tokens != nil }
+
+    /// Re-checks the login when tokens exist but the last check failed (e.g. no network at launch).
+    func retryLoginIfNeeded() async {
+        guard tokens != nil, login == nil, signInTask == nil else { return }
+        await refreshLogin()
     }
 
     func signOut() {
         signInTask?.cancel()
         tokens = nil
+        refreshTask?.cancel()
+        refreshTask = nil
         Keychain.delete(account: Self.account)
+        Defaults[.agentsGitHubLogin] = ""
         state = .signedOut
     }
 
@@ -77,20 +103,41 @@ final class GitHubAuth: ObservableObject {
         return tokens.accessToken
     }
 
-    /// Called after a 401. Returns true when a new token is available.
+    /// Called after a 401 or before expiry. Returns true when a new token is available.
+    /// Only an explicit rejection from GitHub signs out; network errors keep the tokens.
+    /// Concurrent callers share one in-flight refresh (refresh tokens are single use).
     func refresh() async -> Bool {
+        if let refreshTask { return await refreshTask.value }
         let clientID = Defaults[.agentsGitHubClientID]
         guard let refreshToken = tokens?.refreshToken, !clientID.isEmpty else {
+            // A personal token cannot be refreshed: a 401 means it is no longer valid.
             signOut()
             return false
         }
-        if case let .success(new)? = try? await client.refresh(clientID: clientID, refreshToken: refreshToken) {
-            tokens = new
-            save(new)
-            return true
+        let client = self.client
+        let task = Task { () -> Bool in
+            let result: Result<TokenPollResult, Error>
+            do {
+                result = .success(try await client.refresh(clientID: clientID, refreshToken: refreshToken))
+            } catch {
+                result = .failure(error)
+            }
+            switch RefreshDecision(result) {
+            case .useNew(let new):
+                self.tokens = new
+                self.save(new)
+                return true
+            case .signOut:
+                self.signOut()
+                return false
+            case .keepAndRetryLater:
+                return false
+            }
         }
-        signOut()
-        return false
+        refreshTask = task
+        let ok = await task.value
+        refreshTask = nil
+        return ok
     }
 
     // MARK: Private
@@ -149,13 +196,19 @@ final class GitHubAuth: ObservableObject {
     private func refreshLogin() async {
         guard let token = await validAccessToken() else { return }
         do {
-            state = .signedIn(login: try await client.login(token: token))
+            setSignedIn(try await client.login(token: token))
         } catch GitHubError.unauthorized {
             if await refresh(), let token = tokens?.accessToken, let login = try? await client.login(token: token) {
-                state = .signedIn(login: login)
+                setSignedIn(login)
             }
         } catch {
-            state = .error("GitHub non raggiungibile")
+            // Keep a cached login so polling resumes by itself when the network is back.
+            if Self.cachedLogin == nil { state = .error("GitHub non raggiungibile") }
         }
+    }
+
+    private func setSignedIn(_ login: String) {
+        Defaults[.agentsGitHubLogin] = login
+        state = .signedIn(login: login)
     }
 }

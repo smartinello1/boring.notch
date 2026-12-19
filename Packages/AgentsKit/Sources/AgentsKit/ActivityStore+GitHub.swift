@@ -7,6 +7,7 @@ extension ActivityStore {
         for run in runs {
             let id = "gh:\(run.id)"
             let state = Self.runState(run)
+            if dismissedRunIDs.contains(id) { continue }
             if var existing = activities[id] {
                 guard existing.state != state else { continue }
                 let wasActive = existing.state == .queued || existing.state == .running
@@ -18,14 +19,32 @@ extension ActivityStore {
                     banners.append(Banner(activityID: id, source: .githubActions, title: existing.title, state: state))
                 }
             } else {
+                var updatedAt = now
+                if Self.completedRunStates.contains(state) {
+                    // First seen already finished: show it as history only, never as news.
+                    let completedAt = run.updated_at ?? now
+                    if now.timeIntervalSince(completedAt) > Self.removeAfter {
+                        dismissedRunIDs.insert(id)
+                        continue
+                    }
+                    updatedAt = completedAt
+                }
                 let title = [repoName, run.name, run.head_branch].compactMap { $0 }.joined(separator: " · ")
                 activities[id] = Activity(
                     id: id, source: .githubActions, title: title, state: state,
-                    startedAt: run.run_started_at ?? run.created_at, updatedAt: now,
-                    needsAttention: state == .failed, url: run.html_url, gitHubRepo: repo)
+                    startedAt: run.run_started_at ?? run.created_at, updatedAt: updatedAt,
+                    needsAttention: false, url: run.html_url, gitHubRepo: repo)
             }
         }
         return banners
+    }
+
+    /// Drops runs (and errors) of repos that are no longer polled, so nothing stays stuck "in corso".
+    public mutating func retainRuns(forRepos repos: Set<String>) {
+        for (id, a) in activities where a.source == .githubActions {
+            if let repo = a.gitHubRepo, !repos.contains(repo) { activities[id] = nil }
+        }
+        for repo in repoErrors.keys where !repos.contains(repo) { repoErrors[repo] = nil }
     }
 
     public mutating func setRepoError(_ repo: String, message: String?) {

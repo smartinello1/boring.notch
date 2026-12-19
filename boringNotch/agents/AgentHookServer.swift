@@ -36,20 +36,25 @@ final class AgentHookServer {
         params.allowLocalEndpointReuse = true
         do {
             let listener = try NWListener(using: params)
-            listener.stateUpdateHandler = { [weak self] state in
+            var failed = false
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                // Ignore late updates from a listener that has been replaced or stopped.
+                guard let self, let listener, self.isCurrent(listener) else { return }
                 switch state {
-                case .ready: self?.onStatusChange?(.listening(port: port))
+                case .ready: self.onStatusChange?(.listening(port: port))
                 case .failed(let error):
-                    self?.onStatusChange?(.failed("Porta \(port) non disponibile: \(error.localizedDescription)"))
-                    self?.listener?.cancel()
-                case .cancelled: self?.onStatusChange?(.stopped)
+                    failed = true
+                    self.onStatusChange?(.failed("Porta \(port) non disponibile: \(error.localizedDescription)"))
+                    listener.cancel()
+                case .cancelled:
+                    if !failed { self.onStatusChange?(.stopped) }
                 default: break
                 }
             }
             listener.newConnectionHandler = { [weak self] connection in
                 self?.handle(connection)
             }
-            self.listener = listener
+            setCurrent(listener)
             listener.start(queue: queue)
         } catch {
             onStatusChange?(.failed("Porta \(port) non disponibile: \(error.localizedDescription)"))
@@ -57,8 +62,21 @@ final class AgentHookServer {
     }
 
     func stop() {
-        listener?.cancel()
-        listener = nil
+        let old = queue.sync { () -> NWListener? in
+            let old = listener
+            listener = nil
+            return old
+        }
+        old?.cancel()
+    }
+
+    private func setCurrent(_ new: NWListener) {
+        queue.sync { listener = new }
+    }
+
+    /// Called on `queue` only.
+    private func isCurrent(_ candidate: NWListener) -> Bool {
+        listener === candidate
     }
 
     private func handle(_ connection: NWConnection) {
@@ -82,8 +100,12 @@ final class AgentHookServer {
                 case ("GET", "/health"):
                     response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
                 case ("POST", "/claude"), ("POST", "/antigravity"):
-                    response = "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
-                    self.onRequest(request)
+                    if HookRequestPolicy.allows(request) {
+                        response = "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+                        self.onRequest(request)
+                    } else {
+                        response = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    }
                 default:
                     response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 }

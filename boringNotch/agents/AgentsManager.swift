@@ -88,7 +88,7 @@ final class AgentsManager: ObservableObject {
 
     func unfollow(_ repo: String) {
         Defaults[.agentsFollowedRepos].removeAll { $0 == repo }
-        store.setRepoError(repo, message: nil)
+        store.retainRuns(forRepos: watchedRepos())
     }
 
     func pollGitHubNow() {
@@ -129,6 +129,8 @@ final class AgentsManager: ObservableObject {
     private func tick() {
         now = Date()
         store.tick(now: now)
+        let watched = githubAuth.login == nil ? [] : watchedRepos()
+        store.retainRuns(forRepos: watched)
     }
 
     // MARK: Banner queue

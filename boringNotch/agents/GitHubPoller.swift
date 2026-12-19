@@ -56,6 +56,7 @@ final class GitHubPoller {
     }
 
     private func pollOnce() async {
+        if auth.login == nil { await auth.retryLoginIfNeeded() }
         guard let login = auth.login else { return }
         for repo in reposProvider().sorted() {
             guard !Task.isCancelled else { return }
@@ -79,6 +80,10 @@ final class GitHubPoller {
             if retryOnUnauthorized, await auth.refresh() {
                 await poll(repo: repo, login: login, retryOnUnauthorized: false)
             }
+        } catch is CancellationError {
+            return
+        } catch GitHubError.network(_) where Task.isCancelled {
+            return
         } catch GitHubError.notAccessible {
             onRepoError(repo, "Repo non accessibile: installa la GitHub App su questo account")
         } catch {

@@ -6,6 +6,8 @@ public struct ActivityStore: Equatable, Sendable {
     public internal(set) var repoLastSeen: [String: Date] = [:]
     /// Per-repo error shown in the GitHub section (nil = ok).
     public internal(set) var repoErrors: [String: String] = [:]
+    /// Runs already shown and removed (or too old to show): never inserted again.
+    var dismissedRunIDs: Set<String> = []
 
     public init() {}
 

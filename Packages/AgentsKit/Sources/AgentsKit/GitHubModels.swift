@@ -9,6 +9,7 @@ public struct WorkflowRun: Decodable, Equatable, Sendable {
     public let html_url: URL
     public let run_started_at: Date?
     public let created_at: Date
+    public let updated_at: Date?
 
     public static func decodeRuns(_ data: Data) throws -> [WorkflowRun] {
         let decoder = JSONDecoder()

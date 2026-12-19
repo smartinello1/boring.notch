@@ -15,4 +15,6 @@ extension Defaults.Keys {
     static let agentsBannerDuration = Key<Double>("agentsBannerDuration", default: 3.0)
     static let agentsMaxClosedIcons = Key<Int>("agentsMaxClosedIcons", default: 3)
     static let agentsGitHubClientID = Key<String>("agentsGitHubClientID", default: "")
+    /// Last known GitHub login, so a launch without network keeps polling once it is back.
+    static let agentsGitHubLogin = Key<String>("agentsGitHubLogin", default: "")
 }

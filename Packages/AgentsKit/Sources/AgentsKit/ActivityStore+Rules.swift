@@ -16,7 +16,10 @@ extension ActivityStore {
         for (id, a) in activities {
             let age = now.timeIntervalSince(a.updatedAt)
             if a.source == .githubActions {
-                if Self.completedRunStates.contains(a.state), age > Self.removeAfter { activities[id] = nil }
+                if Self.completedRunStates.contains(a.state), age > Self.removeAfter {
+                    activities[id] = nil
+                    dismissedRunIDs.insert(id)
+                }
                 continue
             }
             if Self.workingStates.contains(a.state), age > Self.staleAfter {
