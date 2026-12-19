@@ -2,6 +2,8 @@ import Foundation
 
 public struct ActivityStore: Equatable, Sendable {
     public internal(set) var activities: [String: Activity] = [:]
+    /// Last time a session reported each GitHub repo; outlives the sessions themselves.
+    public internal(set) var repoLastSeen: [String: Date] = [:]
 
     public init() {}
 
@@ -75,7 +77,7 @@ public struct ActivityStore: Equatable, Sendable {
         var a = activities[id] ?? Activity(
             id: id, source: source, title: uniqueTitle(Self.baseTitle(cwd: cwd, source: source), excluding: id),
             state: .thinking, startedAt: now, updatedAt: now, cwd: cwd)
-        if let repo { a.gitHubRepo = repo }
+        if let repo { a.gitHubRepo = repo; repoLastSeen[repo] = now }
         a.updatedAt = now
         update(&a)
         activities[id] = a
