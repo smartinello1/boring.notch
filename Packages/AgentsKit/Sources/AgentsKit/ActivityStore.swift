@@ -4,6 +4,8 @@ public struct ActivityStore: Equatable, Sendable {
     public internal(set) var activities: [String: Activity] = [:]
     /// Last time a session reported each GitHub repo; outlives the sessions themselves.
     public internal(set) var repoLastSeen: [String: Date] = [:]
+    /// Per-repo error shown in the GitHub section (nil = ok).
+    public internal(set) var repoErrors: [String: String] = [:]
 
     public init() {}
 
