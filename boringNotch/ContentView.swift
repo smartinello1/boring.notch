@@ -6,6 +6,7 @@
 //  Modified by Richard Kunkli on 24/08/2024.
 //
 
+import AgentsKit
 import AVFoundation
 import Combine
 import Defaults
@@ -23,6 +24,7 @@ struct ContentView: View {
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var brightnessManager = BrightnessManager.shared
     @ObservedObject var volumeManager = VolumeManager.shared
+    @ObservedObject var agents = AgentsManager.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -69,7 +71,9 @@ struct ContentView: View {
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
         {
-            chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
+            chinWidth += (2 * wingWidth + 20)
+        } else if !coordinator.expandingView.show && vm.notchState == .closed && showAgents && !vm.hideOnClosed {
+            chinWidth += (2 * wingWidth + 20)
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
             && !vm.hideOnClosed
@@ -78,6 +82,45 @@ struct ContentView: View {
         }
 
         return chinWidth
+    }
+
+    // MARK: Agents (closed notch)
+
+    private var agentItems: (items: [Activity], overflow: Int) {
+        agents.store.closedNotchItems(max: Defaults[.agentsMaxClosedIcons], now: agents.now)
+    }
+
+    private var showAgents: Bool {
+        !agentItems.items.isEmpty || agents.store.dotColor != .none
+    }
+
+    /// Width of each side wing; widened symmetrically when agent icons need more room.
+    private var wingWidth: CGFloat {
+        let base = max(0, vm.effectiveClosedNotchHeight - 12)
+        guard showAgents else { return base }
+        let items = agentItems
+        return max(base, AgentClosedIndicators.width(count: items.items.count, overflow: items.overflow,
+                                                     dot: agents.store.dotColor, height: vm.effectiveClosedNotchHeight))
+    }
+
+    @ViewBuilder
+    private func agentIndicators() -> some View {
+        let items = agentItems
+        AgentClosedIndicators(items: items.items, overflow: items.overflow, dot: agents.store.dotColor,
+                              height: vm.effectiveClosedNotchHeight)
+            .frame(width: wingWidth, alignment: .leading)
+    }
+
+    @ViewBuilder
+    func AgentsLiveActivity() -> some View {
+        HStack {
+            Color.clear.frame(width: wingWidth, height: 1)
+            Rectangle()
+                .fill(.black)
+                .frame(width: vm.closedNotchSize.width + -cornerRadiusInsets.closed.top)
+            agentIndicators()
+        }
+        .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
 
     var body: some View {
@@ -290,6 +333,8 @@ struct ContentView: View {
                       } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
                           MusicLiveActivity()
                               .frame(alignment: .center)
+                      } else if !coordinator.expandingView.show && vm.notchState == .closed && showAgents && !vm.hideOnClosed {
+                          AgentsLiveActivity()
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
                        } else if vm.notchState == .open {
@@ -335,9 +380,14 @@ struct ContentView: View {
                               }
                           }
                       }
+
+                      if let banner = agents.currentBanner, vm.notchState == .closed, !coordinator.sneakPeek.show, !vm.hideOnClosed {
+                          AgentBannerView(banner: banner)
+                              .id(banner.activityID + banner.state.rawValue)
+                      }
                   }
               }
-              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed))) { view in
+              .conditionalModifier((coordinator.sneakPeek.show && (coordinator.sneakPeek.type == .music) && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard) || (coordinator.sneakPeek.show && (coordinator.sneakPeek.type != .music) && (vm.notchState == .closed)) || (agents.currentBanner != nil && vm.notchState == .closed && !vm.hideOnClosed)) { view in
                   view
                       .fixedSize()
               }
@@ -349,6 +399,8 @@ struct ContentView: View {
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
                     case .shelf:
                         ShelfView()
+                    case .agents:
+                        AgentsTabView()
                     }
                 }
                 .transition(
@@ -400,6 +452,7 @@ struct ContentView: View {
                     width: max(0, vm.effectiveClosedNotchHeight - 12),
                     height: max(0, vm.effectiveClosedNotchHeight - 12)
                 )
+                .frame(width: wingWidth, alignment: .trailing)
 
             Rectangle()
                 .fill(.black)
@@ -448,6 +501,9 @@ struct ContentView: View {
                             + -cornerRadiusInsets.closed.top
                 )
 
+            if showAgents {
+                agentIndicators()
+            } else {
             HStack {
                 if useMusicVisualizer {
                     Rectangle()
@@ -479,6 +535,7 @@ struct ContentView: View {
                 ),
                 alignment: .center
             )
+            }
         }
         .frame(
             height: vm.effectiveClosedNotchHeight,
