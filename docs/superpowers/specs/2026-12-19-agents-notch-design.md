@@ -150,8 +150,22 @@ dell'utente prima di considerarli parte dell'MVP.
 
 ### GitHub Actions
 
-- **Autenticazione**: token personale GitHub (fine-grained, permesso "Actions: read" + "Metadata: read")
-  incollato nelle impostazioni e salvato nel **Portachiavi**. La sandbox non permette di riusare il login di `gh`.
+- **Autenticazione: "Accedi con GitHub"** (richiesto dall'utente nell'MVP) con il **device flow**:
+  l'app mostra un codice breve e apre `github.com/login/device`; l'utente incolla il codice e autorizza;
+  l'app interroga `POST https://github.com/login/oauth/access_token` finché riceve il token.
+  - Si usa una **GitHub App** (non una OAuth App) registrata una volta sull'account dell'utente, con
+    "Enable Device Flow" attivo e permessi di **sola lettura** "Actions" e "Metadata". Motivo: una OAuth App
+    per i repo privati richiederebbe lo scope `repo`, cioè accesso completo in scrittura. Il client ID della
+    GitHub App è pubblico e va nel codice/configurazione; nessun client secret.
+  - L'app va **installata** sugli account/organizzazioni dei repo da seguire (i token utente di una GitHub App
+    vedono solo i repo dove è installata). La tab mostra un link "Installa su altri repo" se un repo seguito
+    risponde 404/403.
+  - I token utente scadono (8 ore) e si rinnovano con il refresh token (6 mesi): il poller rinnova in automatico;
+    se il refresh fallisce torna lo stato "Accedi con GitHub".
+  - Token e refresh token salvati nel **Portachiavi**. "Esci" nelle impostazioni li cancella.
+  - **Riserva**: campo "Token personale" nelle impostazioni avanzate, per chi preferisce incollare un token.
+  - La sandbox non permette di riusare il login di `gh`.
+  - La registrazione della GitHub App la fa l'utente (guidata nel piano); il builder non crea account o app.
 - **Utente**: `GET /user` all'avvio per conoscere il login.
 - **Repo seguiti**: lista persistente (Defaults), modificabile da impostazioni e dal pulsante "+ repo" nella tab.
   In più, i repo ricavati da `X-Git-Remote` delle sessioni Claude sono seguiti **in automatico per 4 ore**
@@ -162,7 +176,7 @@ dell'utente prima di considerarli parte dell'MVP.
 - **Stati**: `queued`/`in_progress` → icona che gira; conclusa → avviso, verde (`success`) o rossa
   (`failure`/`timed_out`) con `needsAttention`; l'icona resta 10 s dopo l'avviso e poi esce dal notch chiuso.
   Nella tab le run concluse restano 30 minuti.
-- Errori di rete o token non valido: messaggio nella sezione GitHub della tab, nessun avviso.
+- Errori di rete, login scaduto o repo non accessibile: messaggio nella sezione GitHub della tab, nessun avviso.
 
 ### Notch chiuso
 
@@ -220,7 +234,7 @@ Nuova sezione "Agenti" nella finestra impostazioni esistente:
 - Attiva/disattiva ciascuna sorgente (Claude Code, Antigravity, GitHub).
 - Porta del server e stato (in ascolto / errore porta occupata).
 - Blocchi di configurazione hook per Claude Code e Antigravity, con pulsante "Copia".
-- Token GitHub (campo sicuro, salvato nel Portachiavi) e login rilevato.
+- GitHub: pulsante "Accedi con GitHub" / "Esci", login rilevato; token personale come riserva nelle avanzate.
 - Lista repo seguiti con aggiungi/rimuovi.
 - Durata avviso e numero massimo di icone (default 3 s e 3).
 
@@ -250,4 +264,3 @@ in `SettingsView.swift`. Così il fork si riallinea con `upstream` con pochi con
 
 - Pulsante "Installa hook" che scrive le configurazioni tramite il processo di supporto non in sandbox
   (`BoringNotchXPCHelper`).
-- Login GitHub con device flow invece del token incollato.
