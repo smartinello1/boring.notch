@@ -5,6 +5,30 @@ public enum HookSnippets {
     static let claudeEvents = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
                                "Notification", "Stop", "SessionEnd"]
     static let antigravityEvents = ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"]
+    static let codexEvents = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
+                              "PermissionRequest", "Stop", "SessionEnd"]
+
+    /// Codex runs hooks in the session's cwd, so `git remote` finds the project's repo.
+    public static func codexCommand(port: Int) -> String {
+        "curl -s -m 1 -o /dev/null -X POST http://127.0.0.1:\(port)/codex"
+            + " -H 'Content-Type: application/json'"
+            + #" -H "X-Git-Remote: $(git remote get-url origin 2>/dev/null)""#
+            + #" -H "X-TTY: $(ps -o tty= -p $PPID 2>/dev/null)""#
+            + locationHeaders
+            + " --data-binary @- || true"
+    }
+
+    /// `{"hooks": {...}}` for ~/.codex/hooks.json (same shape as Claude Code's).
+    public static func codexHooksJSON(port: Int) -> String {
+        let handler: [String: Any] = ["type": "command", "command": codexCommand(port: port), "timeout": 5]
+        var hooks: [String: Any] = [:]
+        for event in codexEvents {
+            var group: [String: Any] = ["hooks": [handler]]
+            if event == "PreToolUse" || event == "PostToolUse" { group["matcher"] = "*" }
+            hooks[event] = [group]
+        }
+        return json(["hooks": hooks])
+    }
 
     public static func claudeCommand(port: Int) -> String {
         "curl -s -m 1 -o /dev/null -X POST http://127.0.0.1:\(port)/claude"

@@ -35,6 +35,8 @@ public enum SessionRouter {
             return a.url.map(SessionTarget.openURL) ?? .none
         case .claudeCode:
             return claudeTarget(a)
+        case .codex:
+            return codexTarget(a)
         case .antigravity:
             if let bundle = a.locator?.appBundleID {
                 if editors.contains(bundle), let cwd = a.cwd { return .openFolder(bundleID: bundle, path: cwd) }
@@ -43,6 +45,18 @@ public enum SessionRouter {
             if let cwd = a.cwd { return .openFolderIfRunning(bundleID: antigravityIDE, path: cwd, otherwise: antigravityApps) }
             return .activate(bundleIDs: antigravityApps)
         }
+    }
+
+    public static let codexDesktop = "com.openai.codex"
+    public static let codexFallbackApps = [codexDesktop, "com.mitchellh.ghostty", "com.googlecode.iterm2",
+                                           "com.apple.Terminal", "dev.warp.Warp-Stable", "com.microsoft.VSCode"]
+
+    /// Codex has no documented deep link to a thread: terminal tab by tty, editor window, or the app.
+    static func codexTarget(_ a: Activity) -> SessionTarget {
+        guard let bundle = a.locator?.appBundleID else { return .activate(bundleIDs: codexFallbackApps) }
+        if scriptableTerminals.contains(bundle), let tty = a.locator?.tty { return .terminalTab(bundleID: bundle, tty: tty) }
+        if editors.contains(bundle), let cwd = a.cwd { return .openFolder(bundleID: bundle, path: cwd) }
+        return .activate(bundleIDs: [bundle])
     }
 
     static func claudeTarget(_ a: Activity) -> SessionTarget {

@@ -20,6 +20,7 @@ struct AgentsSettingsView: View {
             Section {
                 Defaults.Toggle(key: .agentsClaudeEnabled) { Text("Claude Code") }
                 Defaults.Toggle(key: .agentsAntigravityEnabled) { Text("Antigravity") }
+                Defaults.Toggle(key: .agentsCodexEnabled) { Text("Codex") }
                 Defaults.Toggle(key: .agentsGitHubEnabled) { Text("GitHub Actions") }
             } header: {
                 Text("Sorgenti")
@@ -36,6 +37,8 @@ struct AgentsSettingsView: View {
                         HookSnippets.claudeSettingsJSON(port: port))
                 snippet("Antigravity — da unire in ~/.gemini/config/hooks.json",
                         HookSnippets.antigravityHooksJSON(port: port))
+                snippet("Codex — da unire in ~/.codex/hooks.json (poi approvalo con /hooks)",
+                        HookSnippets.codexHooksJSON(port: port))
             } header: {
                 Text("Server locale e hook")
             }

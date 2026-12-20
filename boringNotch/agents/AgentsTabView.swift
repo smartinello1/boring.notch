@@ -2,7 +2,7 @@
 //  AgentsTabView.swift
 //  boringNotch
 //
-//  The "Agenti" tab: Claude Code and Antigravity sessions.
+//  The "Agenti" tab: Claude Code, Antigravity and Codex sessions.
 //
 
 import AgentsKit
@@ -22,7 +22,7 @@ struct AgentsTabView: View {
             VStack(alignment: .leading, spacing: 10) {
                 AgentTabSection(title: "SESSIONI") {
                     if sessions.isEmpty {
-                        agentEmptyText("Nessuna sessione. Configura gli hook di Claude Code e Antigravity nelle impostazioni.")
+                        agentEmptyText("Nessuna sessione. Configura gli hook di Claude Code, Antigravity e Codex nelle impostazioni.")
                     }
                     ForEach(sessions) { AgentActivityRow(activity: $0) }
                 }

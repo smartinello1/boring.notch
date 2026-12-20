@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ActivitySource: String, Codable, Sendable {
-    case claudeCode, antigravity, githubActions
+    case claudeCode, antigravity, codex, githubActions
 }
 
 public enum ActivityState: String, Codable, Sendable {

@@ -21,7 +21,7 @@ var tabs: [TabModel] {
     if Defaults[.boringShelf] {
         list.append(TabModel(label: "Shelf", icon: "tray.fill", view: .shelf))
     }
-    if Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] {
+    if Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] || Defaults[.agentsCodexEnabled] {
         list.append(TabModel(label: "Agenti", icon: "sparkles", view: .agents))
     }
     if Defaults[.agentsGitHubEnabled] {
@@ -32,7 +32,8 @@ var tabs: [TabModel] {
 
 /// True when the Agenti or the GitHub tab is shown (at least one source is enabled).
 var agentsTabEnabled: Bool {
-    Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] || Defaults[.agentsGitHubEnabled]
+    Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] || Defaults[.agentsCodexEnabled]
+        || Defaults[.agentsGitHubEnabled]
 }
 
 struct TabSelectionView: View {
