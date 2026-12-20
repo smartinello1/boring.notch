@@ -60,6 +60,9 @@ struct SettingsView: View {
                 NavigationLink(value: "Agenti") {
                     Label("Agenti", systemImage: "sparkles")
                 }
+                NavigationLink(value: "GitHub") {
+                    Label("GitHub", systemImage: "arrow.triangle.branch")
+                }
                 NavigationLink(value: "Advanced") {
                     Label("Advanced", systemImage: "gearshape.2")
                 }
@@ -94,6 +97,8 @@ struct SettingsView: View {
                     GeneralSettings()
                 case "Agenti":
                     AgentsSettingsView()
+                case "GitHub":
+                    GitHubSettingsView()
                 case "Advanced":
                     Advanced()
                 case "About":
