@@ -1,0 +1,110 @@
+import Foundation
+
+/// What a click on a session should do.
+public enum SessionTarget: Equatable, Sendable {
+    case openURL(URL)
+    /// Focus the tab/split whose terminal is `tty` (via AppleScript), else activate the app.
+    case terminalTab(bundleID: String, tty: String)
+    /// Open the project folder with that app (editors focus the window that has it open).
+    case openFolder(bundleID: String, path: String)
+    case openFolderInFirstRunning(bundleIDs: [String], path: String)
+    /// Bring forward the first of these apps that is running.
+    case activate(bundleIDs: [String])
+    case none
+}
+
+public enum SessionRouter {
+    public static let claudeDesktop = "com.anthropic.claudefordesktop"
+    public static let scriptableTerminals: Set<String> = ["com.mitchellh.ghostty", "com.apple.Terminal", "com.googlecode.iterm2"]
+    public static let editors: Set<String> = ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92",
+                                              "com.google.antigravity", "com.google.antigravity-ide", "com.exafunction.windsurf"]
+    public static let antigravityApps = ["com.google.antigravity", "com.google.antigravity-ide"]
+    public static let claudeFallbackApps = [claudeDesktop, "com.mitchellh.ghostty", "com.googlecode.iterm2",
+                                            "com.apple.Terminal", "dev.warp.Warp-Stable", "com.microsoft.VSCode"]
+
+    static let hostSessionPattern = #/^local_[A-Za-z0-9-]{1,64}$/#
+    static let ttyPattern = #/^[A-Za-z0-9]{1,32}$/#
+
+    public static func target(for a: Activity) -> SessionTarget {
+        switch a.source {
+        case .githubActions:
+            return a.url.map(SessionTarget.openURL) ?? .none
+        case .claudeCode:
+            return claudeTarget(a)
+        case .antigravity:
+            if let bundle = a.locator?.appBundleID, let cwd = a.cwd { return .openFolder(bundleID: bundle, path: cwd) }
+            if let cwd = a.cwd { return .openFolderInFirstRunning(bundleIDs: antigravityApps, path: cwd) }
+            return .activate(bundleIDs: antigravityApps)
+        }
+    }
+
+    static func claudeTarget(_ a: Activity) -> SessionTarget {
+        let l = a.locator
+        if let id = l?.hostSessionID, id.wholeMatch(of: hostSessionPattern) != nil,
+           let url = URL(string: "claude://code/continue?session=\(id)") {
+            return .openURL(url)
+        }
+        guard let bundle = l?.appBundleID else { return .activate(bundleIDs: claudeFallbackApps) }
+        if scriptableTerminals.contains(bundle), let tty = l?.tty { return .terminalTab(bundleID: bundle, tty: tty) }
+        if editors.contains(bundle), let cwd = a.cwd { return .openFolder(bundleID: bundle, path: cwd) }
+        return .activate(bundleIDs: [bundle])
+    }
+
+    /// Script that focuses the terminal on `tty` and returns true, or false when no terminal has it.
+    public static func appleScript(bundleID: String, tty: String) -> String? {
+        guard tty.wholeMatch(of: ttyPattern) != nil else { return nil }
+        let match = #"(tty of t is "/dev/\#(tty)" or tty of t is "\#(tty)")"#
+        switch bundleID {
+        case "com.mitchellh.ghostty":
+            return """
+            tell application id "com.mitchellh.ghostty"
+                repeat with t in terminals
+                    if \(match) then
+                        focus t
+                        activate
+                        return true
+                    end if
+                end repeat
+            end tell
+            return false
+            """
+        case "com.apple.Terminal":
+            return """
+            tell application id "com.apple.Terminal"
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        if \(match) then
+                            set selected tab of w to t
+                            set index of w to 1
+                            activate
+                            return true
+                        end if
+                    end repeat
+                end repeat
+            end tell
+            return false
+            """
+        case "com.googlecode.iterm2":
+            return """
+            tell application id "com.googlecode.iterm2"
+                repeat with w in windows
+                    repeat with k in tabs of w
+                        repeat with t in sessions of k
+                            if \(match) then
+                                select w
+                                select k
+                                select t
+                                activate
+                                return true
+                            end if
+                        end repeat
+                    end repeat
+                end repeat
+            end tell
+            return false
+            """
+        default:
+            return nil
+        }
+    }
+}

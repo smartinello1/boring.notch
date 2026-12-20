@@ -37,6 +37,8 @@ struct AgentClosedIndicators: View {
         HStack(spacing: Self.spacing) {
             ForEach(items) { item in
                 ActivityIcon(activity: item, size: Self.iconSize(height))
+                    .contentShape(Rectangle())
+                    .onTapGesture { SessionOpener.open(item) }
                     .transition(.scale.combined(with: .opacity))
             }
             if overflow > 0 {
