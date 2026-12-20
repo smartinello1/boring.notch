@@ -22,7 +22,9 @@ public enum SessionRouter {
     /// Antigravity.app is the agent manager: it opens no documents or folders, it can only be activated.
     public static let antigravityAgentManager = "com.google.antigravity"
     public static let antigravityIDE = "com.google.antigravity-ide"
-    public static let antigravityApps = ["com.google.antigravity", "com.google.antigravity-ide"]
+    /// Apps that can host an Antigravity agent session; the Gemini app runs them through its `agy` helper.
+    public static let geminiApp = "com.google.GeminiMacOS"
+    public static let antigravityApps = ["com.google.antigravity", "com.google.antigravity-ide", geminiApp]
     public static let claudeFallbackApps = [claudeDesktop, "com.mitchellh.ghostty", "com.googlecode.iterm2",
                                             "com.apple.Terminal", "dev.warp.Warp-Stable", "com.microsoft.VSCode"]
 
