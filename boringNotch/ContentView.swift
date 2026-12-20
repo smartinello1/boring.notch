@@ -401,6 +401,8 @@ struct ContentView: View {
                         ShelfView()
                     case .agents:
                         AgentsTabView()
+                    case .github:
+                        GitHubTabView()
                     }
                 }
                 .transition(
