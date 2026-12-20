@@ -27,10 +27,11 @@ enum SessionOpener {
             if isRunning(bundleID) {
                 openFolder(path, with: bundleID)
             } else {
-                activateFirst(otherwise)
+                bringForward(otherwise, launchIfNoneRunning: true)
             }
         case .activate(let bundleIDs):
-            activateFirst(bundleIDs)
+            // A single, known host app may be launched; a list of guesses only activates what runs.
+            bringForward(bundleIDs, launchIfNoneRunning: bundleIDs.count == 1)
         case .none:
             break
         }
@@ -73,14 +74,24 @@ enum SessionOpener {
         }
     }
 
-    /// Best effort: bring forward the first of these apps that is running.
-    private static func activateFirst(_ bundleIDs: [String]) {
-        for id in bundleIDs {
-            if let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
-                app.activate()
-                return
-            }
+    /// Bring forward the first of these apps that is running (or launch one, when allowed).
+    /// Uses NSWorkspace, which works from a background accessory app where
+    /// NSRunningApplication.activate() is often ignored.
+    private static func bringForward(_ bundleIDs: [String], launchIfNoneRunning: Bool = false) {
+        let running = Set(bundleIDs.filter(isRunning))
+        let installed = Set(bundleIDs.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil })
+        guard let choice = SessionRouter.appToBringForward(bundleIDs, running: running, installed: installed,
+                                                           launchIfNoneRunning: launchIfNoneRunning),
+              let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: choice.bundleID) else { return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.openApplication(at: appURL, configuration: config) { _, error in
+            if let error { NSLog("[agents] bring \(choice.bundleID) forward failed: \(error.localizedDescription)") }
         }
+    }
+
+    private static func activateFirst(_ bundleIDs: [String]) {
+        bringForward(bundleIDs)
     }
 
     private static func isRunning(_ bundleID: String) -> Bool {

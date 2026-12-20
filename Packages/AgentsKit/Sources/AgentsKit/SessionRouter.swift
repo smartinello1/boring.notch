@@ -29,6 +29,21 @@ public enum SessionRouter {
     static let hostSessionPattern = #/^local_[A-Za-z0-9-]{1,64}$/#
     static let ttyPattern = #/^[A-Za-z0-9]{1,32}$/#
 
+    public struct AppChoice: Equatable, Sendable {
+        public let bundleID: String
+        /// True when the app is not running and must be launched.
+        public let launch: Bool
+        public init(bundleID: String, launch: Bool) { self.bundleID = bundleID; self.launch = launch }
+    }
+
+    /// The first running candidate; if none runs and launching is allowed, the first installed one.
+    public static func appToBringForward(_ candidates: [String], running: Set<String>, installed: Set<String>,
+                                         launchIfNoneRunning: Bool) -> AppChoice? {
+        if let id = candidates.first(where: running.contains) { return AppChoice(bundleID: id, launch: false) }
+        guard launchIfNoneRunning, let id = candidates.first(where: installed.contains) else { return nil }
+        return AppChoice(bundleID: id, launch: true)
+    }
+
     public static func target(for a: Activity) -> SessionTarget {
         switch a.source {
         case .githubActions:
