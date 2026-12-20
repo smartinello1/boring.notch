@@ -197,3 +197,28 @@ final class AppChoiceTests: XCTestCase {
         XCTAssertNil(SessionRouter.appToBringForward(ag, running: [], installed: [], launchIfNoneRunning: true))
     }
 }
+
+final class GeminiAppRoutingTests: XCTestCase {
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+    func antigravitySession(bundle: String?) -> Activity {
+        var a = Activity(id: "antigravity:c1", source: .antigravity, title: "app", state: .thinking,
+                         startedAt: t0, updatedAt: t0, cwd: "/Users/x/dev/app")
+        a.locator = bundle.map { SessionLocator(headers: ["x-app-bundle": $0]) } ?? nil
+        return a
+    }
+
+    // Antigravity agents also run inside the Gemini app (its `agy` helper reads ~/.gemini/config/hooks.json).
+    func test_sessionInGeminiApp_bringsGeminiForward() {
+        XCTAssertEqual(SessionRouter.target(for: antigravitySession(bundle: "com.google.GeminiMacOS")),
+                       .activate(bundleIDs: ["com.google.GeminiMacOS"]))
+    }
+
+    func test_withoutLocator_geminiAppIsACandidate() {
+        XCTAssertTrue(SessionRouter.antigravityApps.contains("com.google.GeminiMacOS"))
+        // Running Gemini is chosen when it is the only one of the candidates running.
+        XCTAssertEqual(SessionRouter.appToBringForward(SessionRouter.antigravityApps, running: ["com.google.GeminiMacOS"],
+                                                       installed: Set(SessionRouter.antigravityApps), launchIfNoneRunning: true),
+                       .init(bundleID: "com.google.GeminiMacOS", launch: false))
+    }
+}
