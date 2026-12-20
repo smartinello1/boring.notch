@@ -21,13 +21,16 @@ var tabs: [TabModel] {
     if Defaults[.boringShelf] {
         list.append(TabModel(label: "Shelf", icon: "tray.fill", view: .shelf))
     }
-    if agentsTabEnabled {
+    if Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] {
         list.append(TabModel(label: "Agenti", icon: "sparkles", view: .agents))
+    }
+    if Defaults[.agentsGitHubEnabled] {
+        list.append(TabModel(label: "GitHub", icon: "arrow.triangle.branch", view: .github))
     }
     return list
 }
 
-/// The Agenti tab is shown when at least one source is enabled.
+/// True when the Agenti or the GitHub tab is shown (at least one source is enabled).
 var agentsTabEnabled: Bool {
     Defaults[.agentsClaudeEnabled] || Defaults[.agentsAntigravityEnabled] || Defaults[.agentsGitHubEnabled]
 }
