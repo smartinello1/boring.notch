@@ -123,9 +123,10 @@ final class SessionRoutingTests: XCTestCase {
                        .openFolder(bundleID: "com.google.antigravity-ide", path: "/Users/x/dev/app"))
     }
 
-    func test_route_antigravityWithoutBundleUsesFirstKnownApp() {
+    func test_route_antigravityWithoutBundleOpensFolderOnlyInRunningIDE() {
         XCTAssertEqual(SessionRouter.target(for: activity(source: .antigravity)),
-                       .openFolderInFirstRunning(bundleIDs: SessionRouter.antigravityApps, path: "/Users/x/dev/app"))
+                       .openFolderIfRunning(bundleID: "com.google.antigravity-ide", path: "/Users/x/dev/app",
+                                            otherwise: SessionRouter.antigravityApps))
         XCTAssertEqual(SessionRouter.target(for: activity(source: .antigravity, cwd: nil)),
                        .activate(bundleIDs: SessionRouter.antigravityApps))
     }
@@ -160,5 +161,19 @@ final class SessionRoutingTests: XCTestCase {
         XCTAssertTrue(c.contains(#"-H "X-Term-Program: $TERM_PROGRAM""#))
         let a = HookSnippets.antigravityCommand(port: 47474)
         XCTAssertTrue(a.contains(#"-H "X-App-Bundle: $__CFBundleIdentifier""#))
+    }
+
+    // Antigravity.app (the agent manager) declares no document types: asking it to open a folder
+    // makes macOS show "non può aprire il documento". It must only be activated.
+    func test_route_antigravityAgentManagerIsActivatedNotAskedToOpenFolder() {
+        let l = SessionLocator(headers: ["x-app-bundle": "com.google.antigravity"])
+        XCTAssertEqual(SessionRouter.target(for: activity(source: .antigravity, locator: l)),
+                       .activate(bundleIDs: ["com.google.antigravity"]))
+    }
+
+    func test_route_claudeInAntigravityAgentManagerIsActivated() {
+        let l = SessionLocator(headers: ["x-app-bundle": "com.google.antigravity"])
+        XCTAssertEqual(SessionRouter.target(for: activity(source: .claudeCode, locator: l)),
+                       .activate(bundleIDs: ["com.google.antigravity"]))
     }
 }

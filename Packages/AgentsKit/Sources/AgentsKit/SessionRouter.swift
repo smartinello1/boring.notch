@@ -7,7 +7,8 @@ public enum SessionTarget: Equatable, Sendable {
     case terminalTab(bundleID: String, tty: String)
     /// Open the project folder with that app (editors focus the window that has it open).
     case openFolder(bundleID: String, path: String)
-    case openFolderInFirstRunning(bundleIDs: [String], path: String)
+    /// Open the folder with `bundleID` only if it is already running; otherwise activate the first running of `otherwise`.
+    case openFolderIfRunning(bundleID: String, path: String, otherwise: [String])
     /// Bring forward the first of these apps that is running.
     case activate(bundleIDs: [String])
     case none
@@ -17,7 +18,10 @@ public enum SessionRouter {
     public static let claudeDesktop = "com.anthropic.claudefordesktop"
     public static let scriptableTerminals: Set<String> = ["com.mitchellh.ghostty", "com.apple.Terminal", "com.googlecode.iterm2"]
     public static let editors: Set<String> = ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92",
-                                              "com.google.antigravity", "com.google.antigravity-ide", "com.exafunction.windsurf"]
+                                              "com.google.antigravity-ide", "com.exafunction.windsurf"]
+    /// Antigravity.app is the agent manager: it opens no documents or folders, it can only be activated.
+    public static let antigravityAgentManager = "com.google.antigravity"
+    public static let antigravityIDE = "com.google.antigravity-ide"
     public static let antigravityApps = ["com.google.antigravity", "com.google.antigravity-ide"]
     public static let claudeFallbackApps = [claudeDesktop, "com.mitchellh.ghostty", "com.googlecode.iterm2",
                                             "com.apple.Terminal", "dev.warp.Warp-Stable", "com.microsoft.VSCode"]
@@ -32,8 +36,11 @@ public enum SessionRouter {
         case .claudeCode:
             return claudeTarget(a)
         case .antigravity:
-            if let bundle = a.locator?.appBundleID, let cwd = a.cwd { return .openFolder(bundleID: bundle, path: cwd) }
-            if let cwd = a.cwd { return .openFolderInFirstRunning(bundleIDs: antigravityApps, path: cwd) }
+            if let bundle = a.locator?.appBundleID {
+                if editors.contains(bundle), let cwd = a.cwd { return .openFolder(bundleID: bundle, path: cwd) }
+                return .activate(bundleIDs: [bundle])
+            }
+            if let cwd = a.cwd { return .openFolderIfRunning(bundleID: antigravityIDE, path: cwd, otherwise: antigravityApps) }
             return .activate(bundleIDs: antigravityApps)
         }
     }

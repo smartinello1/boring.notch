@@ -23,9 +23,11 @@ enum SessionOpener {
             focusTerminal(bundleID: bundleID, tty: tty)
         case let .openFolder(bundleID, path):
             openFolder(path, with: bundleID)
-        case let .openFolderInFirstRunning(bundleIDs, path):
-            if let id = bundleIDs.first(where: isRunning) ?? bundleIDs.first(where: isInstalled) {
-                openFolder(path, with: id)
+        case let .openFolderIfRunning(bundleID, path, otherwise):
+            if isRunning(bundleID) {
+                openFolder(path, with: bundleID)
+            } else {
+                activateFirst(otherwise)
             }
         case .activate(let bundleIDs):
             activateFirst(bundleIDs)
@@ -85,7 +87,4 @@ enum SessionOpener {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
     }
 
-    private static func isInstalled(_ bundleID: String) -> Bool {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
-    }
 }
