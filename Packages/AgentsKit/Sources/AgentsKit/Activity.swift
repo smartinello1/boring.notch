@@ -23,6 +23,8 @@ public struct Activity: Identifiable, Equatable, Sendable {
     public var cwd: String?
     public var gitHubRepo: String?
     public var hasPrompt: Bool
+    /// Where the session lives (terminal tab, desktop session…), for jumping to it on click.
+    public var locator: SessionLocator?
 
     public init(id: String, source: ActivitySource, title: String, state: ActivityState, detail: String? = nil,
                 startedAt: Date, updatedAt: Date, needsAttention: Bool = false, url: URL? = nil,

@@ -108,11 +108,12 @@ final class AgentsManager: ObservableObject {
             guard Defaults[.agentsClaudeEnabled],
                   let event = try? ClaudeHookEvent.decode(request.body) else { return }
             let repo = request.headers["x-git-remote"].flatMap(gitHubRepo(fromRemote:))
-            enqueue(store.apply(claude: event, gitHubRepo: repo, now: date))
+            enqueue(store.apply(claude: event, gitHubRepo: repo,
+                                locator: SessionLocator(headers: request.headers), now: date))
         case "/antigravity":
             guard Defaults[.agentsAntigravityEnabled],
                   let event = try? AntigravityHookEvent.decode(request.body) else { return }
-            enqueue(store.apply(antigravity: event, now: date))
+            enqueue(store.apply(antigravity: event, locator: SessionLocator(headers: request.headers), now: date))
         default:
             break
         }

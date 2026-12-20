@@ -1,8 +1,9 @@
 import Foundation
 
 extension ActivityStore {
-    public mutating func apply(antigravity e: AntigravityHookEvent, now: Date) -> [Banner] {
+    public mutating func apply(antigravity e: AntigravityHookEvent, locator: SessionLocator? = nil, now: Date) -> [Banner] {
         let id = "antigravity:\(e.conversationId)"
+        defer { if activities[id] != nil { mergeLocator(locator, into: id) } }
         switch e.hookEventName {
         case "SessionStart":
             upsertSession(id: id, source: .antigravity, cwd: e.cwd, repo: nil, now: now) { _ in }

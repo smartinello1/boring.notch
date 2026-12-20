@@ -167,24 +167,6 @@ struct AgentsTabView: View {
     }
 
     private func open(_ a: Activity) {
-        switch a.source {
-        case .githubActions:
-            if let url = a.url { NSWorkspace.shared.open(url) }
-        case .claudeCode:
-            activateFirst(["com.anthropic.claudefordesktop", "com.mitchellh.ghostty", "com.googlecode.iterm2",
-                           "com.apple.Terminal", "dev.warp.Warp-Stable", "com.microsoft.VSCode"])
-        case .antigravity:
-            activateFirst(["com.google.antigravity", "com.google.antigravity.ide"])
-        }
-    }
-
-    /// Best effort: bring forward the first of these apps that is running.
-    private func activateFirst(_ bundleIDs: [String]) {
-        for id in bundleIDs {
-            if let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
-                app.activate()
-                return
-            }
-        }
+        SessionOpener.open(a)
     }
 }

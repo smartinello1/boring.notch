@@ -10,13 +10,23 @@ public enum HookSnippets {
         "curl -s -m 1 -o /dev/null -X POST http://127.0.0.1:\(port)/claude"
             + " -H 'Content-Type: application/json'"
             + #" -H "X-Git-Remote: $(git -C "$CLAUDE_PROJECT_DIR" remote get-url origin 2>/dev/null)""#
+            + #" -H "X-Claude-Entrypoint: $CLAUDE_CODE_ENTRYPOINT""#
+            + #" -H "X-Claude-Host-Session: $CLAUDE_CODE_HOST_SESSION_ID""#
+            + #" -H "X-TTY: $(ps -o tty= -p $PPID 2>/dev/null)""#
+            + locationHeaders
             + " --data-binary @- || true"
     }
 
     public static func antigravityCommand(port: Int) -> String {
         "curl -s -m 1 -o /dev/null -X POST http://127.0.0.1:\(port)/antigravity"
-            + " -H 'Content-Type: application/json' --data-binary @- || true"
+            + " -H 'Content-Type: application/json'"
+            + locationHeaders
+            + " --data-binary @- || true"
     }
+
+    /// Which app hosts the agent, so a click can bring the user back to it.
+    static let locationHeaders = #" -H "X-App-Bundle: $__CFBundleIdentifier""#
+        + #" -H "X-Term-Program: $TERM_PROGRAM""#
 
     /// `{"hooks": {...}}` for ~/.claude/settings.json.
     public static func claudeSettingsJSON(port: Int) -> String {

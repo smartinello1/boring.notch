@@ -15,8 +15,10 @@ public struct ActivityStore: Equatable, Sendable {
 
     // MARK: Claude Code
 
-    public mutating func apply(claude e: ClaudeHookEvent, gitHubRepo: String?, now: Date) -> [Banner] {
+    public mutating func apply(claude e: ClaudeHookEvent, gitHubRepo: String?, locator: SessionLocator? = nil,
+                               now: Date) -> [Banner] {
         let id = "claude:\(e.session_id)"
+        defer { if activities[id] != nil { mergeLocator(locator, into: id) } }
         switch e.hook_event_name {
         case "SessionStart":
             upsertSession(id: id, source: .claudeCode, cwd: e.cwd, repo: gitHubRepo, now: now) { _ in }
@@ -99,6 +101,12 @@ public struct ActivityStore: Equatable, Sendable {
         var n = 2
         while taken.contains("\(base) (\(n))") { n += 1 }
         return "\(base) (\(n))"
+    }
+
+    mutating func mergeLocator(_ locator: SessionLocator?, into id: String) {
+        guard let locator, var a = activities[id] else { return }
+        a.locator = (a.locator ?? SessionLocator()).merged(with: locator)
+        activities[id] = a
     }
 
     func banner(for id: String) -> [Banner] {
