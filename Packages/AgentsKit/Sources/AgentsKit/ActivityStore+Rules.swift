@@ -50,7 +50,7 @@ extension ActivityStore {
                 if a.state == .queued || a.state == .running { return true }
                 return Self.completedRunStates.contains(a.state)
                     && now.timeIntervalSince(a.updatedAt) <= Self.completedRunVisibleFor
-            case .claudeCode, .antigravity:
+            case .claudeCode, .antigravity, .codex:
                 return a.hasPrompt && (Self.workingStates.contains(a.state) || a.state == .waiting || a.state == .stale)
             }
         }

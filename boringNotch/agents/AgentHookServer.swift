@@ -2,7 +2,7 @@
 //  AgentHookServer.swift
 //  boringNotch
 //
-//  Minimal HTTP server on 127.0.0.1 that receives hook events from Claude Code and Antigravity.
+//  Minimal HTTP server on 127.0.0.1 that receives hook events from Claude Code, Antigravity and Codex.
 //
 
 import AgentsKit
@@ -99,7 +99,7 @@ final class AgentHookServer {
                 switch (request.method, request.path) {
                 case ("GET", "/health"):
                     response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-                case ("POST", "/claude"), ("POST", "/antigravity"):
+                case ("POST", "/claude"), ("POST", "/antigravity"), ("POST", "/codex"):
                     if HookRequestPolicy.allows(request) {
                         response = "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
                         self.onRequest(request)

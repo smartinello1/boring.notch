@@ -58,6 +58,7 @@ extension Activity {
             switch source {
             case .claudeCode: return Color(red: 0.85, green: 0.47, blue: 0.34)
             case .antigravity: return .cyan
+            case .codex: return Color(red: 0.62, green: 0.58, blue: 1.0)
             case .githubActions: return .white
             }
         }

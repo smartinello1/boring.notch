@@ -114,6 +114,12 @@ final class AgentsManager: ObservableObject {
             guard Defaults[.agentsAntigravityEnabled],
                   let event = try? AntigravityHookEvent.decode(request.body) else { return }
             enqueue(store.apply(antigravity: event, locator: SessionLocator(headers: request.headers), now: date))
+        case "/codex":
+            guard Defaults[.agentsCodexEnabled],
+                  let event = try? CodexHookEvent.decode(request.body) else { return }
+            let repo = request.headers["x-git-remote"].flatMap(gitHubRepo(fromRemote:))
+            enqueue(store.apply(codex: event, gitHubRepo: repo,
+                                locator: SessionLocator(headers: request.headers), now: date))
         default:
             break
         }

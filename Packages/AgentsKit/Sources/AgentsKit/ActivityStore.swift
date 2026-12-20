@@ -92,7 +92,11 @@ public struct ActivityStore: Equatable, Sendable {
     static func baseTitle(cwd: String?, source: ActivitySource) -> String {
         let name = (cwd ?? "").split(separator: "/").last.map(String.init) ?? ""
         if !name.isEmpty { return name }
-        return source == .antigravity ? "Antigravity" : "Claude"
+        switch source {
+        case .antigravity: return "Antigravity"
+        case .codex: return "Codex"
+        default: return "Claude"
+        }
     }
 
     func uniqueTitle(_ base: String, excluding id: String) -> String {
