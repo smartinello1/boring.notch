@@ -177,3 +177,23 @@ final class SessionRoutingTests: XCTestCase {
                        .activate(bundleIDs: ["com.google.antigravity"]))
     }
 }
+
+final class AppChoiceTests: XCTestCase {
+    let ag = SessionRouter.antigravityApps
+
+    func test_prefersFirstRunningApp() {
+        XCTAssertEqual(SessionRouter.appToBringForward(ag, running: ["com.google.antigravity-ide"], installed: Set(ag), launchIfNoneRunning: true),
+                       .init(bundleID: "com.google.antigravity-ide", launch: false))
+    }
+
+    // Clicking an Antigravity session with Antigravity closed did nothing: it must open the app.
+    func test_launchesFirstInstalledWhenNoneRuns() {
+        XCTAssertEqual(SessionRouter.appToBringForward(ag, running: [], installed: ["com.google.antigravity-ide"], launchIfNoneRunning: true),
+                       .init(bundleID: "com.google.antigravity-ide", launch: true))
+    }
+
+    func test_noLaunchWhenNotAllowed_orNothingInstalled() {
+        XCTAssertNil(SessionRouter.appToBringForward(ag, running: [], installed: Set(ag), launchIfNoneRunning: false))
+        XCTAssertNil(SessionRouter.appToBringForward(ag, running: [], installed: [], launchIfNoneRunning: true))
+    }
+}
